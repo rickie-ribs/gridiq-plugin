@@ -19,7 +19,12 @@ Each one works as in the GridIQ app. Unless noted: one puzzle type at a time, cl
 | **Solve rate** | Puzzle dates solved (clean, unless assisted solves are included) ÷ dates since the first of those solves, or since the range's start |
 | **Complete week** | Monday to Sunday, all seven solved. The fastest one never counts the week in progress |
 
-Two are this plugin's own:
+These are this plugin's own:
 
 - **Year over year**: each weekday's average over the last 364 days against the 364 before, then the mean of those changes. Solving more Mondays can't look like progress. A weekday needs 4 solves in both periods.
 - **Constructor list minimum**: 5 solves when at least 10 constructors have that many, otherwise 2. `--min-solves` changes it.
+- **Outlier**: a time more than 1.5 × (Q3 − Q1) below Q1 or above Q3, among solves of one weekday. A box plot's whiskers end at the fastest and slowest solves that aren't outliers. Needs 4 solves.
+- **Pace at the time**: the mean of up to 25 solves of that weekday, in the order they were finished: 12 before, this one, 12 after. Needs 5 in the window and a finish time. An hour of the day is the mean of (time ÷ pace) − 1 over the solves finished in it, and is named the slowest from 20 solves, when it's at least 5% slower on average and slower by the median too.
+- **First year against now**: median per weekday in the earliest and latest calendar years with at least 10 solves on 5 or more weekdays.
+- **Help used**: solves that aren't clean, by the puzzle's year. The clean filter doesn't apply.
+- **Rebus**: a puzzle where the solver put more than one letter in a square. The count uses every solve with a stored grid; times with and without follow the clean filter and need 10 solves of each.

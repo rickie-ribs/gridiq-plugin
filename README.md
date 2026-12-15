@@ -11,7 +11,7 @@ the skills directly:
 |---|---|
 | `/gridiq:setup` | Connects your NYT account and downloads your history, once |
 | `/gridiq:sync` | Adds your newest solves |
-| `/gridiq:report` | `report-card`, `weekly`, `records`, `trends`, `constructors` or `overview`, with a dashboard |
+| `/gridiq:report` | `report-card`, `weekly`, `records`, `trends`, `constructors`, `distributions`, `patterns` or `overview`, with a dashboard |
 | `/gridiq:explore` | Answers anything else with read-only SQL |
 
 ### Things to ask

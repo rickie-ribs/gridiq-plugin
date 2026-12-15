@@ -142,13 +142,15 @@ class Library:
         self.conn = store.open_db(self.path)
         case.addCleanup(self.conn.close)
 
-    def add(self, day: date, seconds: int, clean: bool = True, byline: str = "Ann Byrd", puzzle_type: str = "daily"):
+    def add(self, day: date, seconds: int, clean: bool = True, byline: str = "Ann Byrd", puzzle_type: str = "daily",
+            solved_at: str = None, cells: dict = None):
         from gridiq import store
 
         pid = FakeNYT.puzzle_id(puzzle_type, day)
         solve = nyt.ParsedSolve(puzzle_id=pid, print_date=iso(day), puzzle_type=puzzle_type, seconds=seconds,
                                 byline=byline, is_clean=clean, checks_used=0 if clean else 1, reveals_used=0,
-                                autocheck=False, star="gold" if clean else None, source="games_state")
+                                autocheck=False, star="gold" if clean else None, source="games_state",
+                                solved_at=solved_at, raw={"game_data": {"cells": cells}} if cells else {})
         with self.conn:
             store.upsert_solves(self.conn, [solve], 0)
 

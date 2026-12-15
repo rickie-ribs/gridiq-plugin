@@ -1,13 +1,14 @@
 """Pure functions ported from the GridIQ app's calculators. No I/O, no clock reads.
 
-The two functions the app doesn't have (`monthly_averages`, `year_over_year`) say so.
+Functions the app doesn't have say "plugin addition".
 """
 from __future__ import annotations
 
 import string
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from functools import lru_cache
+from statistics import median
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 # MARK: - Day encoding
@@ -116,6 +117,8 @@ class Solve:
     puzzle_type: str = "daily"
     is_excluded: bool = False
     puzzle_id: Optional[int] = None
+    solved_at: Optional[datetime] = None  # when it was first finished, local time
+    has_rebus: Optional[bool] = None  # None: the grid isn't stored, or wasn't loaded
 
     @property
     def weekday(self) -> int:
@@ -213,6 +216,24 @@ def day_distribution(weekday: int, solves: Iterable[Solve]) -> Optional[Dict[str
         return None
     return {"min": times[0], "q1": _quartile(times, 0.25), "median": _quartile(times, 0.5),
             "q3": _quartile(times, 0.75), "max": times[-1], "n": len(times)}
+
+
+def box_plot(solves: Sequence[Solve]) -> Optional[Dict[str, Any]]:
+    """`day_distribution`'s quartiles for any solves, plus the mean, whiskers and outliers (plugin addition).
+
+    An outlier is more than 1.5 box lengths beyond the box; `low` and `high`, the whiskers, are the
+    fastest and slowest solves that aren't one. None below 4 solves.
+    """
+    ordered = sorted(solves, key=lambda s: (s.seconds, s.day))
+    if len(ordered) < 4:
+        return None
+    times = [s.seconds for s in ordered]
+    q1, q3 = _quartile(times, 0.25), _quartile(times, 0.75)
+    reach = 1.5 * (q3 - q1)
+    inside = [t for t in times if q1 - reach <= t <= q3 + reach]
+    return {"n": len(times), "min": times[0], "q1": q1, "median": _quartile(times, 0.5), "q3": q3, "max": times[-1],
+            "average": average(ordered), "low": inside[0], "high": inside[-1],
+            "outliers": [s for s in ordered if not q1 - reach <= s.seconds <= q3 + reach]}
 
 
 # MARK: - PRs
@@ -411,6 +432,65 @@ def year_over_year(solves: Sequence[Solve], as_of: date, minimum: int = 4) -> Op
     if not days:
         return None
     return {"improvement_pct": sum(d["improvement_pct"] for d in days.values()) / len(days), "by_weekday": days}
+
+
+def pace_ratios(solves: Iterable[Solve], reach: int = 12, minimum: int = 5) -> List[Tuple[Solve, float]]:
+    """Each solve ÷ the solver's pace at the time (plugin addition).
+
+    The pace is the mean of up to `reach` solves either side of it, and itself, on the same weekday in
+    the order they were finished. Unlike an all-time average, it doesn't make recent solves look fast
+    just because the solver has improved. Left out: solves without a finish time, or with fewer than
+    `minimum` in their window.
+    """
+    result = []
+    for _, group in sorted(_by_weekday(s for s in solves if s.solved_at).items()):
+        group.sort(key=lambda s: (s.solved_at, s.day))
+        for i, solve in enumerate(group):
+            window = group[max(0, i - reach):i + reach + 1]
+            if len(window) >= minimum:
+                result.append((solve, solve.seconds / average(window)))
+    return result
+
+
+def pace_by_hour(ratios: Iterable[Tuple[Solve, float]]) -> List[Dict[str, Any]]:
+    """Solves and pace for each hour of the day they were finished in (plugin addition). Differences are
+    shares of the pace at the time: 0.15 = 15% slower."""
+    hours: Dict[int, List[float]] = {}
+    for solve, ratio in ratios:
+        hours.setdefault(solve.solved_at.hour, []).append(ratio)
+    return [{"hour": h, "n": len(values), "average": sum(values) / len(values) - 1, "median": median(values) - 1}
+            for h, values in sorted(hours.items())]
+
+
+def then_and_now(solves: Iterable[Solve], minimum: int = 10, days: int = 5) -> Optional[Dict[str, Any]]:
+    """Median per weekday in the latest calendar year against the earliest (plugin addition).
+
+    A year counts with ≥ `minimum` solves on ≥ `days` weekdays. Only weekdays with enough in both are compared.
+    """
+    years: Dict[int, List[Solve]] = {}
+    for s in solves:
+        years.setdefault(s.day.year, []).append(s)
+    full = {}
+    for year, group in years.items():
+        enough = {d: g for d, g in _by_weekday(group).items() if len(g) >= minimum}
+        if len(enough) >= days:
+            full[year] = enough
+    if len(full) < 2:
+        return None
+    then, now = min(full), max(full)
+    return {"then": then, "now": now, "by_weekday": [
+        {"weekday": d, "then": int(median([s.seconds for s in full[then][d]])), "n_then": len(full[then][d]),
+         "now": int(median([s.seconds for s in full[now][d]])), "n_now": len(full[now][d])}
+        for d in DAY_ORDER if d in full[then] and d in full[now]]}
+
+
+def help_by_year(solves: Iterable[Solve]) -> List[Dict[str, int]]:
+    """How many solves used checks, reveals or autocheck, by the puzzle's year (plugin addition)."""
+    years: Dict[int, List[Solve]] = {}
+    for s in solves:
+        years.setdefault(s.day.year, []).append(s)
+    return [{"year": y, "n": len(group), "helped": sum(1 for s in group if not s.is_clean)}
+            for y, group in sorted(years.items())]
 
 
 # MARK: - Weeks

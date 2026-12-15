@@ -1,6 +1,7 @@
 """Averages, percentiles, trends, streaks, PRs, constructor ratings and time formatting: the GridIQ
 app's test cases with the same inputs and expected values, plus plugin-only ones."""
 import unittest
+from datetime import datetime
 
 from tests.helpers import d, make_solve as S, plus
 from gridiq import metrics as m
@@ -307,6 +308,68 @@ class InsightTests(unittest.TestCase):
         solves = [S(MONDAYS[0], 400, byline="Ann Byrd"), S(MONDAYS[2], 800), S(TUESDAYS[0], 900, byline="Ann Byrd")]
         self.assertIn("You typically finish Ann Byrd's puzzles 33% faster than your average across 1 previous solve",
                       m.insights(solves[2], solves))
+
+
+class PluginAdditionTests(unittest.TestCase):
+    """Metrics the app doesn't have."""
+
+    @staticmethod
+    def finished(times, hour=9):
+        return [S(s.day, s.seconds, solved_at=datetime(s.day.year, s.day.month, s.day.day, hour)) for s in weekly(times)]
+
+    def test_boxPlot_slowSolve_isAnOutlierBeyondTheWhisker(self):
+        box = m.box_plot(weekly([100, 110, 120, 130, 140, 400]))
+        self.assertEqual((box["q1"], box["median"], box["q3"]), (112, 125, 137))
+        self.assertEqual((box["low"], box["high"], box["max"]), (100, 140, 400))
+        self.assertEqual([s.seconds for s in box["outliers"]], [400])
+
+    def test_boxPlot_matchesDayDistribution(self):
+        solves = weekly([500, 610, 480, 700, 530, 655, 900])
+        box, app = m.box_plot(solves), m.day_distribution(2, solves)
+        for key in ("min", "q1", "median", "q3", "max"):
+            self.assertEqual(box[key], app[key])
+
+    def test_boxPlot_tooFewOrEqualTimes(self):
+        self.assertIsNone(m.box_plot(weekly([100, 110, 120])))
+        box = m.box_plot(weekly([300] * 5))
+        self.assertEqual((box["low"], box["high"], box["outliers"]), (300, 300, []))
+
+    def test_paceRatios_steadyImprovement_doesNotLookLikeAGoodHabit(self):
+        ratios = m.pace_ratios(self.finished([2000 - 10 * i for i in range(100)]))
+        middle = [r for _, r in ratios[12:-12]]
+        self.assertTrue(all(abs(r - 1) < 1e-9 for r in middle))
+
+    def test_paceRatios_needAFinishTimeAndNeighbours(self):
+        self.assertEqual(m.pace_ratios(weekly([600] * 10)), [])
+        self.assertEqual(m.pace_ratios(self.finished([600] * 4)), [])
+        self.assertEqual([r for _, r in m.pace_ratios(self.finished([600] * 5))], [1.0] * 5)
+
+    def test_paceRatios_useFinishOrderNotPuzzleDate(self):
+        solves = self.finished([600] * 30)
+        late = S(solves[0].day, 900, solved_at=datetime(2030, 1, 1, 22))  # an old puzzle, done last
+        ratio = {s: r for s, r in m.pace_ratios(solves[1:] + [late])}[late]
+        self.assertAlmostEqual(ratio, 900 / ((12 * 600 + 900) / 13))
+
+    def test_paceByHour_groupsAndAverages(self):
+        early, late = self.finished([600] * 2, 9), self.finished([600], 22)
+        rows = m.pace_by_hour([(early[0], 0.9), (early[1], 1.0), (late[0], 1.2)])
+        self.assertEqual([(r["hour"], r["n"]) for r in rows], [(9, 2), (22, 1)])
+        self.assertAlmostEqual(rows[0]["average"], -0.05)
+        self.assertEqual(m.pace_by_hour([]), [])
+
+    def test_thenAndNow_comparesFirstAndLastFullYears(self):
+        solves = [S(plus(d(year, 1, 1), i), seconds) for year, seconds in ((2023, 900), (2024, 700), (2025, 600)) for i in range(80)]
+        solves.append(S(d(2022, 12, 31), 5000))  # one solve doesn't make a year
+        result = m.then_and_now(solves)
+        self.assertEqual((result["then"], result["now"]), (2023, 2025))
+        self.assertEqual([r["weekday"] for r in result["by_weekday"]], m.DAY_ORDER)
+        self.assertEqual({(r["then"], r["now"]) for r in result["by_weekday"]}, {(900, 600)})
+        self.assertIsNone(m.then_and_now(solves[:80]))
+
+    def test_helpByYear_countsSolvesThatAreNotClean(self):
+        solves = [S(d(2023, 5, 1), 600, is_clean=False), S(d(2023, 5, 2), 600), S(d(2024, 5, 1), 600)]
+        self.assertEqual(m.help_by_year(solves), [{"year": 2023, "n": 2, "helped": 1}, {"year": 2024, "n": 1, "helped": 0}])
+        self.assertEqual(m.help_by_year([]), [])
 
 
 class RangeTests(unittest.TestCase):

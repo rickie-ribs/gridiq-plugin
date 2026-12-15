@@ -1,12 +1,12 @@
 ---
 name: report
-description: GridIQ's scripted reports on the user's NYT Crossword solving, with a dashboard. report-card (how did I do today), weekly, records (PRs and streaks), trends (am I getting faster), constructors (who gives me trouble), overview (everything). Use when the user asks for their crossword report card, weekly report, PRs, streak, trends, constructor ratings, crossword stats or a crossword dashboard.
-argument-hint: "[report-card|weekly|records|trends|constructors|overview]"
+description: GridIQ's scripted reports on the user's NYT Crossword solving, with a dashboard. report-card (how did I do today), weekly, records (PRs and streaks), trends (am I getting faster), constructors (who gives me trouble), distributions (the spread of times for each weekday, box plots, outliers), patterns (pace by hour of the day, first year against now, help used, rebuses), overview (everything). Use when the user asks for their crossword report card, weekly report, PRs, streak, trends, constructor ratings, crossword stats or a crossword dashboard.
+argument-hint: "[report-card|weekly|records|trends|constructors|distributions|patterns|overview]"
 ---
 
 # GridIQ report
 
-Reports: `report-card`, `weekly`, `records`, `trends`, `constructors`, `overview`. Use the one named in the arguments ("$ARGUMENTS") or the one that fits the question. With neither, use `report-card`; for "my stats" or "a dashboard", use `overview`.
+Reports: `report-card`, `weekly`, `records`, `trends`, `constructors`, `distributions`, `patterns`, `overview`. Use the one named in the arguments ("$ARGUMENTS") or the one that fits the question. With neither, use `report-card`; for "my stats" or "a dashboard", use `overview`.
 
 ## 1. Run it
 
@@ -20,7 +20,7 @@ It prints the findings, then the dashboard's path (one HTML file on this compute
 |---|---|
 | `--type daily` or `--type mini` | Only one puzzle type (default: both) |
 | `--date YYYY-MM-DD` | `report-card`, `weekly`: another day or week |
-| `--range 12m` or `--range 2025` | `trends`, `constructors`: a shorter period |
+| `--range 12m` or `--range 2025` | `trends`, `constructors`, `distributions`, `patterns`: a shorter period |
 | `--name "Erik Agard"` | `constructors`: one person |
 | `--include-assisted` | Count solves that used checks or reveals. The default is clean solves only, as in the app |
 
