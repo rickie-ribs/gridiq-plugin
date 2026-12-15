@@ -79,14 +79,25 @@ SELECT print_date, day_name(weekday) day, mmss(seconds) time, is_clean, byline
 FROM v_solves WHERE puzzle_type = 'daily' AND is_excluded = 0 ORDER BY seconds DESC LIMIT 5
 ```
 
-**When in the day am I fastest?** (puzzles solved on their own date, against usual)
+**When in the day am I fastest?** (the hour each was finished; against the solver's pace at the time, the mean of about 25
+solves of that weekday done around then, so getting faster over the years doesn't count as a good hour)
 ```sql
-WITH s AS (SELECT * FROM v_solves WHERE puzzle_type = 'daily' AND is_clean = 1 AND is_excluded = 0),
-     usual AS (SELECT weekday, avg(seconds) a FROM s GROUP BY weekday)
-SELECT CASE WHEN h < 5 THEN '1 night' WHEN h < 12 THEN '2 morning' WHEN h < 17 THEN '3 afternoon' ELSE '4 evening' END part,
-       count(*) n, avg(seconds / a) vs_usual
-FROM (SELECT *, CAST(strftime('%H', solved_at) AS INTEGER) h FROM s WHERE date(solved_at) = print_date) JOIN usual USING (weekday)
-GROUP BY part
+WITH s AS (SELECT *, avg(seconds) OVER (PARTITION BY weekday ORDER BY solved_at ROWS BETWEEN 12 PRECEDING AND 12 FOLLOWING) pace
+           FROM v_solves WHERE puzzle_type = 'daily' AND is_clean = 1 AND is_excluded = 0 AND solved_at IS NOT NULL)
+SELECT CAST(strftime('%H', solved_at) AS INTEGER) hour, count(*) n,
+       round(100 * (avg(seconds / pace) - 1), 1) avg_pct_slower, round(100 * (median(seconds / pace) - 1), 1) median_pct_slower
+FROM s GROUP BY hour ORDER BY hour
+```
+
+**Do rebus puzzles slow me down?** (a square with more than one letter; see `schema.md` for what this misses)
+```sql
+WITH grids AS (SELECT s.puzzle_id, max(length(c.value) > 1) rebus
+               FROM solves s, json_each(s.raw_json, '$.game_data.cells') c GROUP BY s.puzzle_id)
+SELECT day_name(weekday) day, CASE rebus WHEN 1 THEN 'rebus' ELSE 'no rebus' END kind, count(*) n,
+       mmss(avg(seconds)) average, mmss(median(seconds)) median
+FROM v_solves JOIN grids USING (puzzle_id)
+WHERE puzzle_type = 'daily' AND is_clean = 1 AND is_excluded = 0
+GROUP BY weekday, rebus ORDER BY (weekday + 5) % 7, rebus
 ```
 
 **How many did I solve on the day, and how many late?** (a puzzle comes out the evening before)

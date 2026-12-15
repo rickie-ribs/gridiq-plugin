@@ -89,7 +89,7 @@ A state chunk rejected with 400 is halved and retried.
 
 `game_data` fields used: `firstSolve`, `playTimeSeconds`, `completionFraction`,
 `firstSolveUsedAid`, `firstSolveRevealedOrReset`, `isAutocheckEnabled`, `checked`, `revealed`,
-`star`. Unsolved puzzles are omitted from `states`. States are matched to the archive by puzzle id, not
+`star`. `cells`, the letters the solver typed, stays in the raw JSON for the explore skill. Unsolved puzzles are omitted from `states`. States are matched to the archive by puzzle id, not
 by their own `print_date`, because NYT sometimes returns the wrong date there.
 
 ### 5.2 Sync behavior
@@ -228,7 +228,7 @@ Review isn't ported; `trends --range YYYY` covers one year.
 | `setup` | Explain the whole picture and the ToS risk first. Check Python. Walk the user through storing the cookie (they run the command). `doctor`, then backfill. Report solve counts and date range. Offer the first report. |
 | `sync` | Incremental sync, report the summary. On exit 3, cookie-refresh steps only. |
 | `report [name]` | Render the report, present its findings, show the dashboard: a private artifact if the user has agreed to publishing (asked once), else an image, else the browser. Sync first if today's solve is missing. Default `report-card`. |
-| `explore` | Triggers on questions about the user's own crossword history. Loads schema + metrics references. Read-only SQL via `cli.py query`. Prefers a scripted analysis. States n and filters. |
+| `explore` | Triggers on questions about the user's own crossword history. Loads schema + metrics references. Read-only SQL via `cli.py query`. Prefers a scripted analysis. States n and filters. Compares habits with the solver's pace at the time, and checks medians beside averages. |
 
 ## 10. Dashboard
 
