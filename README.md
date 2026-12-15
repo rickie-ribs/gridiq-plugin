@@ -14,6 +14,15 @@ the skills directly:
 | `/gridiq:report` | `report-card`, `weekly`, `records`, `trends`, `constructors` or `overview`, with a dashboard |
 | `/gridiq:explore` | Answers anything else with read-only SQL |
 
+### Things to ask
+
+- *What's interesting in my solve data?*
+- *Sync today's puzzles and give me today's report*
+- *Show me the distribution of my times for each day of the week*
+- *Chart my pace and number of solves for each hour of the day*
+- *Do rebus puzzles slow me down?*
+- *Show my Thursday and Sunday times as box plots, with outliers*
+
 Metrics match GridIQ: clean solves only by default, and every comparison is with your own solves of
 the same weekday. [metrics.md](plugin/skills/explore/references/metrics.md) defines each one.
 
