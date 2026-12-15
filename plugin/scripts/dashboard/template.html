@@ -51,6 +51,7 @@ section>.lede{color:var(--text-2);max-width:68ch;margin-top:var(--s2)}
 .row h3{display:flex;align-items:center;gap:var(--s2)}
 svg{display:block;width:100%;overflow:visible} svg text{fill:var(--text-3);font:13px var(--ui)} svg .v{fill:var(--text);font:600 13px var(--mono)}
 .bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:var(--s3);align-items:center;min-height:32px;font-size:15px}
+.bar.short{grid-template-columns:6em minmax(0,1fr)}
 .bar>span:first-child{overflow-wrap:anywhere;line-height:1.2}
 .track{display:flex;align-items:center;gap:var(--s2);font-size:14px;color:var(--text-2);white-space:nowrap}
 .fill{flex:none;height:16px;border-radius:0 4px 4px 0;background:var(--c);min-width:2px}
@@ -165,7 +166,97 @@ const weekBars = rows => (svg, w) => {
   hover(svg, points, true);
 };
 
+// Labels along one line, nudged apart so they never overlap: items are {x, text, v}.
+const spread = (items, w, y) => {
+  const placed = items.map(i => ({...i, half: i.text.length * 4 + 3})).sort((a, b) => a.x - b.x);
+  const edge = w + 12;  // the plot leaves room on both sides
+  placed.forEach((p, i) => { p.at = Math.max(p.x, i ? placed[i - 1].at + placed[i - 1].half + p.half : p.half - 12); });
+  for (let i = placed.length - 1; i >= 0; i--) placed[i].at = Math.min(placed[i].at, i === placed.length - 1 ? edge - placed[i].half : placed[i + 1].at - placed[i + 1].half - placed[i].half);
+  return placed.map(p => `<text${p.v ? ' class="v"' : ""} x="${p.at}" y="${y}" text-anchor="middle">${p.text}</text>`).join("");
+};
+
+// Box plots on one time scale: rows are {name, c, box}. Whiskers stop at the last solve that isn't an outlier.
+const BOX = 86;
+const boxes = rows => (svg, w) => {
+  const left = 16, right = w - 20, lo = Math.min(...rows.map(r => r.box.min)), hi = Math.max(...rows.map(r => r.box.max), lo + 1);
+  const x = s => left + (s - lo) / (hi - lo) * (right - left), H = rows.length * BOX, points = [];
+  const step = [5, 10, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200].find(s => (hi - lo) / s <= Math.max(2, w / 90)) || 14400;
+  let out = "";
+  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) out += `<line x1="${x(t)}" x2="${x(t)}" y1="20" y2="${H}" stroke="var(--grid)"/><text x="${x(t)}" y="${H + 16}" text-anchor="middle">${mmss(t)}</text>`;
+  rows.forEach(({name, c, box: b}, i) => {
+    const top = i * BOX + 22, mid = top + 16, worst = b.outliers[b.outliers.length - 1], slow = worst && worst.seconds > b.high;
+    const put = (s, text) => points.push({x: x(s), y: mid, tip: [mmss(s), `${name}${text}`]});
+    for (const [s, text] of [[b.low, b.low === b.min ? "fastest" : "fastest, outliers aside"], [b.q1, "a quarter are faster"], [b.median, "median"], [b.average, "average"], [b.q3, "a quarter are slower"], [b.high, slow ? "slowest, outliers aside" : "slowest"]]) put(s, text);
+    out += `<path d="M${x(b.low)} ${mid}H${x(b.q1)}M${x(b.q3)} ${mid}H${x(b.high)}M${x(b.low)} ${mid - 9}v18M${x(b.high)} ${mid - 9}v18" stroke="${c}" stroke-width="2" fill="none"/>
+      <rect x="${x(b.q1)}" y="${top}" width="${Math.max(2, x(b.q3) - x(b.q1))}" height="32" rx="4" fill="${c}" fill-opacity=".3" stroke="${c}" stroke-width="2"/>
+      <line x1="${x(b.median)}" x2="${x(b.median)}" y1="${top}" y2="${top + 32}" stroke="var(--text)" stroke-width="3"/>
+      <circle cx="${x(b.average)}" cy="${mid}" r="4.5" fill="var(--text)" stroke="var(--card)" stroke-width="2"/>`;
+    for (const o of b.outliers) { out += `<circle cx="${x(o.seconds)}" cy="${mid}" r="4" fill="var(--card)" stroke="${c}" stroke-width="2"/>`; put(o.seconds, day(o.date)); }
+    out += spread([{x: x(b.low), text: mmss(b.low)}, {x: x(b.median), text: mmss(b.median), v: 1}, {x: x(b.high), text: mmss(b.high)}], w, top - 8)
+      + spread([{x: x(b.q1), text: mmss(b.q1)}, {x: x(b.q3), text: mmss(b.q3)}, ...(slow ? [{x: x(worst.seconds), text: mmss(worst.seconds)}] : [])], w, top + 47);
+  });
+  svg.innerHTML = out + `<circle class="ring" r="0" fill="none" stroke="var(--text)" stroke-width="2"/>`;
+  hover(svg, points);
+};
+const boxChart = (id, label, rows) => chart(id, rows.length * BOX + 24, `${label}: ${rows.map(r => `${r.name}median ${mmss(r.box.median)}, middle half ${mmss(r.box.q1)} to ${mmss(r.box.q3)}, ${r.box.outliers.length} outliers`).join("; ")}`, boxes(rows));
+const BOX_KEY = "The box holds the middle half of your times, the line in it is the median and the filled dot is the average. Hollow dots are outliers: solves more than one and a half box lengths beyond the box.";
+const BOX_HEAD = ["Solves", "Fastest", "Quarter under", "Median", "Average", "Three quarters under", "Slowest", "Outliers"];
+const boxCells = b => [b.n, ...["min", "q1", "median", "average", "q3", "max"].map(k => mmss(b[k])), b.outliers.length];
+
+// One column per hour of the day. Hours on few solves are faded.
+const hourName = h => `${h % 12 || 12}${h < 12 ? "am" : "pm"}`;
+const hourColumns = (rows, few, pace) => (svg, w) => {
+  const H = pace ? 240 : 190, top = 22, bottom = H - 26, slot = w / 24, width = Math.min(24, slot * .8), key = r => pace ? r.average * 100 : r.n;
+  const values = rows.map(key), max = Math.max(...values, pace ? 5 : 1), min = pace ? Math.min(...values, -5) : 0;
+  const y = v => top + (max - v) / (max - min) * (bottom - 16 - top) , zero = y(0), points = [], solid = rows.filter(r => r.n >= few);
+  const loud = slot >= 30 ? rows : [...new Set([solid.reduce((a, b) => !a || key(b) > key(a) ? b : a, null), pace && solid.reduce((a, b) => !a || key(b) < key(a) ? b : a, null)])].filter(Boolean);
+  svg.innerHTML = `<line x1="0" x2="${w}" y1="${zero}" y2="${zero}" stroke="var(--line)"/>` + rows.map(r => {
+    const v = key(r), mid = (r.hour + .5) * slot, h = Math.max(1, Math.abs(y(v) - zero)), up = v >= 0;
+    points.push({x: mid, y: y(v), tip: [pace ? than(r.average) : `${r.n} ${r.n === 1 ? "solve" : "solves"}`, `${hourName(r.hour)} to ${hourName((r.hour + 1) % 24)}, ${pace ? `${r.n} ${r.n === 1 ? "solve" : "solves"}` : than(r.average)}`]});
+    const text = pace ? `${Math.round(v) > 0 ? "+" : Math.round(v) < 0 ? "−" : ""}${Math.abs(Math.round(v))}%` : r.n;
+    return `<rect x="${mid - width / 2}" y="${up ? zero - h : zero}" width="${width}" height="${h}" rx="2" fill="${pace ? `var(--${up ? "poor" : "blue"})` : "var(--text-3)"}" opacity="${r.n < few ? .35 : 1}"/>`
+      + (loud.includes(r) ? `<text x="${mid}" y="${up ? zero - h - 5 : zero + h + 14}" text-anchor="middle"${r.n < few ? "" : ' style="fill:var(--text)"'}>${text}</text>` : "");
+  }).join("") + [0, 4, 8, 12, 16, 20].map(h => `<text x="${(h + .5) * slot}" y="${H - 6}" text-anchor="middle">${hourName(h)}</text>`).join("");
+  hover(svg, points, true);
+};
+const bar = (label, share, c, text, room = "4em") => `<div class="bar short"><span>${esc(label)}</span><span class="track"><i class="fill" style="--c:${c};width:calc((100% - ${room}) * ${share})"></i>${esc(text)}</span></div>`;
+const key = items => `<p class="note" style="display:flex;flex-wrap:wrap;gap:var(--s1) var(--s4);margin:var(--s2) 0">${items.map(([c, text, faded]) => `<span><i class="dot" style="--c:${c}${faded ? ";opacity:.35" : ""}"></i> ${esc(text)}</span>`).join("")}</p>`;
+
 const SECTIONS = {
+  distributions: p => {
+    const days = p.tables.by_weekday;
+    if (!days) return [D.title, `<p class="lede">${esc(p.summary[0])}</p>`];
+    const solves = n => `${n} ${CLEAN}${n === 1 ? "solve" : "solves"}`, head = r => `<div class="row"><h3><i class="dot" style="--c:${color(r.weekday)}"></i>${NAME[r.weekday]}</h3><span class="note">${solves(r.n)}</span></div>`;
+    const dots = days.map(r => `<div class="card" style="--c:var(--${r.latest.level})">${head(r)}<p class="note" style="margin:var(--s1) 0 var(--s3)">Latest: ${mmss(r.latest.seconds)} on ${day(r.latest.date)}${r.n > 1 ? `, ${r.latest.percentile_label}` : ""}</p>${chart(`strip${r.weekday}`, 210, `${NAME[r.weekday]} solve times, average ${mmss(r.average)}`, strip(p.series.by_weekday[r.weekday], r.latest, r.average, NAME[r.weekday]))}</div>`);
+    const boxed = days.filter(r => r.box), plots = boxed.map(r => `<div class="card">${head(r)}<div style="margin-top:var(--s3)">${boxChart(`box${r.weekday}`, `${NAME[r.weekday]} solve times`, [{name: "", c: color(r.weekday), box: r.box}])}</div></div>`);
+    return [D.title, `<ul class="insights">${p.summary.map(i => `<li>${esc(i)}</li>`).join("")}</ul>
+      <h3 style="margin-top:var(--s5)">Every solve</h3><p class="note">One dot per solve, fastest on the left. The large dot is your latest, colored by how it ranked. Every panel has its own scale, and the slowest 3% of times can share the last column.</p><div class="grid two" style="margin-top:var(--s3)">${dots.join("")}</div>
+      ${plots.length ? `<h3 style="margin-top:var(--s5)">Typical range and outliers</h3><p class="note">${BOX_KEY}</p><div class="grid two" style="margin-top:var(--s3)">${plots.join("")}</div>${table(["Day", ...BOX_HEAD], boxed.map(r => [NAME[r.weekday], ...boxCells(r.box)]))}` : ""}`];
+  },
+  patterns: p => {
+    const {hours, minimum_hour: few, then_and_now: years, help_by_year: helped, rebus} = p.tables, parts = [];
+    const part = (title, note, body) => parts.push(`<h3 style="margin-top:var(--s6)">${title}</h3><p class="note">${note}</p><div class="card" style="margin-top:var(--s3)">${body}</div>`);
+    if (hours.length) {
+      part("Hour of the day", `When you finished, and how each solve compares with your pace at the time: the average of about 25 ${CLEAN}solves of that weekday done around then.`,
+        `${key([["var(--poor)", "Slower than your pace"], ["var(--blue)", "Faster"], ["var(--text-3)", `Faded: under ${few} solves`, 1]])}${chart("pace", 240, "Pace by hour of the day", hourColumns(hours, few, true))}<p class="note" style="margin-top:var(--s4)">Solves finished in each hour</p>${chart("count", 190, "Solves by hour of the day", hourColumns(hours, few, false))}`);
+      parts.push(table(["Hour", "Solves", "Average", "Median"], hours.map(r => [hourName(r.hour), r.n, than(r.average), than(r.median)])));
+    }
+    if (years) {
+      const most = Math.max(...years.by_weekday.flatMap(r => [r.then, r.now]));
+      part(`${years.then} against ${years.now}`, `Your typical (median) ${CLEAN}time for each day of the week.`, key([["var(--text-3)", years.then], ["var(--gold)", years.now]]) + years.by_weekday.map(r => `<div style="margin-top:var(--s2)">${bar(NAME[r.weekday], r.then / most, "var(--text-3)", mmss(r.then))}${bar("", r.now / most, "var(--gold)", mmss(r.now))}</div>`).join(""));
+      parts.push(table(["Day", `${years.then}`, "Solves", `${years.now}`, "Solves"], years.by_weekday.map(r => [NAME[r.weekday], mmss(r.then), r.n_then, mmss(r.now), r.n_now])));
+    }
+    if (helped.some(r => r.helped)) part("Help used", "Share of your solves that used checks, reveals or autocheck, by the puzzle's year.", helped.map(r => bar(r.year, r.helped / r.n, "var(--belowAverage)", `${r.helped} of ${r.n}`, "6em")).join(""));
+    if (rebus.rebus) {
+      const most = Math.max(...rebus.by_weekday.map(r => r.rebus / r.n));
+      part("Rebus puzzles", "Share of each day's puzzles where you put more than one letter in a square. Any you entered as a single letter are missed.", rebus.by_weekday.map(r => bar(NAME[r.weekday], r.rebus / r.n / most, "var(--gold)", `${Math.round(r.rebus / r.n * 100)}% (${r.rebus} of ${r.n})`, "8.5em")).join(""));
+      if (rebus.times.length) {
+        part(`Your ${CLEAN}times with and without a rebus`, BOX_KEY, key([["var(--gold)", "With a rebus"], ["var(--text-3)", "Without"]]) + rebus.times.map(r => `<p style="margin:var(--s4) 0 var(--s2)"><b>${NAME[r.weekday]}</b> <span class="note">${r.with.n} with, ${r.without.n} without</span></p>${boxChart(`rebus${r.weekday}`, NAME[r.weekday], [{name: "With a rebus, ", c: "var(--gold)", box: r.with}, {name: "Without a rebus, ", c: "var(--text-3)", box: r.without}])}`).join(""));
+        parts.push(table(["Day", ...BOX_HEAD], rebus.times.flatMap(r => [[`${NAME[r.weekday]}, rebus`, ...boxCells(r.with)], [`${NAME[r.weekday]}, no rebus`, ...boxCells(r.without)]])));
+      }
+    }
+    return [D.title, `<ul class="insights">${p.summary.map(i => `<li>${esc(i)}</li>`).join("")}</ul>${parts.join("")}`];
+  },
   "report-card": p => {
     const {solve, comparison: c, pr, distribution, insights} = p.tables;
     if (!solve) return ["Report card", `<p class="lede">${esc(p.summary[0])}</p>`];
@@ -241,7 +332,7 @@ let type = Object.keys(D.types)[0];
 const draw = () => { for (const [id, f] of charts) { const svg = $(id); if (svg && svg.clientWidth) f(svg, svg.clientWidth); } };
 const show = () => {
   charts.length = 0;
-  $("main").innerHTML = ["report-card", "weekly", "trends", "records", "constructors"].filter(n => D.types[type][n]).map(n => {
+  $("main").innerHTML = ["report-card", "weekly", "trends", "records", "constructors", "distributions", "patterns"].filter(n => D.types[type][n]).map(n => {
     const p = D.types[type][n];
     const [title, body] = Object.keys(p.tables).length ? SECTIONS[n](p) : [{"report-card": "Report card", weekly: "Week"}[n] || n[0].toUpperCase() + n.slice(1), `<p class="lede">${esc(p.summary.join(" "))}</p>`];
     return `<section>${title === D.title ? "" : `<h2>${esc(title)}</h2>`}${body}</section>`;

@@ -215,7 +215,7 @@ def add_analysis_flags(parser: argparse.ArgumentParser) -> None:
     clean = parser.add_mutually_exclusive_group()
     clean.add_argument("--clean-only", dest="clean_only", action="store_true", default=True, help="(default)")
     clean.add_argument("--include-assisted", dest="clean_only", action="store_false")
-    parser.add_argument("--range", default="all", help="all, 12m or a year such as 2025 (trends, constructors)")
+    parser.add_argument("--range", default="all", help="all, 12m or a year such as 2025 (trends, constructors, distributions, patterns)")
     parser.add_argument("--date", type=iso_date, help="YYYY-MM-DD (report-card, weekly; default: the latest)")
     parser.add_argument("--name", dest="name_filter", help="One constructor's page (constructors)")
     parser.add_argument("--min-solves", type=int, help="Fewest solves to list a constructor (default 5, or 2 for a short history)")

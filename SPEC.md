@@ -10,7 +10,7 @@ Crossword history (Daily + Mini) into a local SQLite database, then gives Claude
 
 1. **Setup and sync** skills that download the data and keep it current.
 2. **Scripted analyses** that port the app's statistics: report card, weekly report, records,
-   trends, constructors, overview. Same numbers every time.
+   trends, constructors, distributions, patterns, overview. Same numbers every time.
 3. **An explore skill** (data dictionary + read-only SQL) for ad hoc questions.
 4. **Dashboards**: a self-contained HTML page in the app's visual language, and, where the
    Claude app offers one, a dashboard/data artifact.
@@ -190,6 +190,11 @@ Migrations via `PRAGMA user_version`; any command applies them, with no sync nee
 | Time ranges | All Time, 12 Months, each calendar year. |
 | Year over year | Weekday averages, last 364 days vs the 364 before, then the mean of the changes; ≥ 4 solves per weekday in both. Plugin only. |
 | Constructor list minimum | 5 solves when ≥ 10 constructors have that many, else 2. `--min-solves` overrides. Plugin only. |
+| Outlier | Beyond 1.5 × (Q3 − Q1) from the box, per weekday; whiskers end at the last solves inside. ≥ 4 solves. Plugin only. |
+| Pace at the time | Mean of the same weekday's solves from 12 before to 12 after, by finish time; ≥ 5 in the window. Hour of day = mean of (time ÷ pace) − 1. Worked out before `--range` is applied. Plugin only. |
+| First year against now | Weekday medians in the earliest and latest years with ≥ 10 solves on ≥ 5 weekdays. Plugin only. |
+| Help used | Solves that aren't clean, by the puzzle's year, whatever the clean filter. Plugin only. |
+| Rebus | Any square in `cells` with more than one letter; unknown without `cells`. Counts use every solve, times the clean filter, ≥ 10 solves with and without. Misses a rebus entered as one letter. Plugin only. |
 
 Report cards, weeks, overviews and constructor pages were compared with the app's own calculations on a
 full history.
@@ -217,6 +222,8 @@ Standard envelope:
 | `trends` | Totals, averages and rolling means by weekday |
 | `constructors` | Ratings for every constructor, or one person's page |
 | `overview` | All of the above, for dashboards |
+| `distributions` | Every time by weekday, with box plots and outliers. Plugin only |
+| `patterns` | Pace and solves by hour of the day, first year against now, help used, rebuses. Plugin only |
 
 Summary bullets come from code (the app's insight rules), so headlines are stable. The app's Year in
 Review isn't ported; `trends --range YYYY` covers one year.

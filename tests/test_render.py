@@ -12,6 +12,7 @@ from gridiq import analyses
 from dashboard import render, snapshot
 
 TODAY = d(2024, 5, 1)
+OVERVIEW = ["report-card", "weekly", "records", "trends", "constructors"]
 
 
 class RenderTests(unittest.TestCase):
@@ -30,7 +31,7 @@ class RenderTests(unittest.TestCase):
             page = self.page(name)
             self.assertNotRegex(page, r"__[A-Z_]+__")
             sections = self.data(page)["types"]["daily"]
-            self.assertEqual(list(sections), analyses.NAMES[:-1] if name == "overview" else [name])
+            self.assertEqual(list(sections), OVERVIEW if name == "overview" else [name])
 
     def test_render_loadsNothingFromOutside(self):
         self.lib.fill(d(2024, 3, 4), 10)

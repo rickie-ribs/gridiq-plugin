@@ -10,7 +10,8 @@ from typing import Any, Dict
 
 HERE = Path(__file__).resolve().parent
 TITLES = {"report-card": "Report card", "weekly": "Weekly report", "records": "Records", "trends": "Trends",
-          "constructors": "Constructors", "overview": "Crossword overview"}
+          "constructors": "Constructors", "distributions": "Solve times by day", "patterns": "Patterns",
+          "overview": "Crossword overview"}
 _UNUSED_SERIES = {"rolling_30_day"}
 
 

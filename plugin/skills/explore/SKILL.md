@@ -9,7 +9,7 @@ The tool is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py"`, called `cli.py` be
 
 ## 1. Use a scripted analysis when one answers the question
 
-Its numbers match the GridIQ app, so don't recompute them in SQL.
+Its numbers are tested, and match the GridIQ app wherever the app has them, so don't recompute them in SQL.
 
 | Question | Command |
 |---|---|
@@ -19,6 +19,8 @@ Its numbers match the GridIQ app, so don't recompute them in SQL.
 | Am I getting faster? Averages, consistency, solve rate | `cli.py analyze trends [--range all\|12m\|2025]` |
 | Who is hard or easy for me? | `cli.py analyze constructors` |
 | One constructor | `cli.py analyze constructors --name "Robyn Weintraub"` |
+| How do my times spread out on each weekday? Box plots, outliers | `cli.py analyze distributions [--range …]` |
+| What time of day am I fastest? Do rebuses slow me down? Have I improved since I started? Interesting habits | `cli.py analyze patterns [--range …]` |
 
 Add `--type daily` or `--type mini` when the question is about one. The default counts clean solves only, as the app does; `--include-assisted` counts all. `--json` gives the full tables.
 

@@ -87,23 +87,32 @@ def pr_row(solve: m.Solve) -> Dict[str, Any]:
 # MARK: - Running
 
 
-def load_solves(conn: sqlite3.Connection, puzzle_type: str) -> List[m.Solve]:
+#: A square with more than one letter. NULL when NYT's answer has no grid, as from the fallback endpoint.
+_HAS_REBUS = ("(SELECT max(length(c.value) > 1) FROM solves s, json_each(s.raw_json, '$.game_data.cells') c "
+              "WHERE s.puzzle_id = v.puzzle_id)")
+
+
+def load_solves(conn: sqlite3.Connection, puzzle_type: str, grids: bool = False) -> List[m.Solve]:
+    """`grids` also reads every stored grid, to fill in `has_rebus`."""
     rows = conn.execute(
-        "SELECT puzzle_id, print_date, seconds, is_clean, byline, is_excluded FROM v_solves "
+        f"SELECT puzzle_id, print_date, seconds, is_clean, byline, is_excluded, solved_at, "
+        f"{_HAS_REBUS if grids else 'NULL'} AS has_rebus FROM v_solves v "
         "WHERE puzzle_type = ? AND completed = 1 ORDER BY print_date", (puzzle_type,))
     return [m.Solve(day=date.fromisoformat(r["print_date"]), seconds=r["seconds"], is_clean=bool(r["is_clean"]),
                     byline=r["byline"], puzzle_type=puzzle_type, is_excluded=bool(r["is_excluded"]),
-                    puzzle_id=r["puzzle_id"]) for r in rows]
+                    puzzle_id=r["puzzle_id"],
+                    solved_at=datetime.fromisoformat(r["solved_at"]) if r["solved_at"] else None,
+                    has_rebus=None if r["has_rebus"] is None else bool(r["has_rebus"])) for r in rows]
 
 
 def _modules() -> Dict[str, Any]:
-    from . import constructors, overview, records, report_card, trends, weekly
+    from . import constructors, distributions, overview, patterns, records, report_card, trends, weekly
 
     return {"report-card": report_card, "weekly": weekly, "records": records, "trends": trends,
-            "constructors": constructors, "overview": overview}
+            "constructors": constructors, "distributions": distributions, "patterns": patterns, "overview": overview}
 
 
-NAMES = ["report-card", "weekly", "records", "trends", "constructors", "overview"]
+NAMES = ["report-card", "weekly", "records", "trends", "constructors", "distributions", "patterns", "overview"]
 
 
 def _plain(value: Any) -> Any:
@@ -127,7 +136,7 @@ def run(conn: sqlite3.Connection, name: str, types: Sequence[str], clean_only: b
     module = _modules()[name]
     results, summary, latest = {}, [], []
     for puzzle_type in types:
-        solves = load_solves(conn, puzzle_type)
+        solves = load_solves(conn, puzzle_type, grids=name == "patterns")
         if solves:
             latest.append(solves[-1].day)
         context = Context(puzzle_type, clean_only, today, solves, range_text, day, constructor, min_solves)
