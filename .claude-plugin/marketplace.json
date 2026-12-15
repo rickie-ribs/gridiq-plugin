@@ -1,0 +1,14 @@
+{
+  "name": "gridiq-plugin",
+  "owner": {
+    "name": "Eric Ribbeck"
+  },
+  "description": "GridIQ's NYT Crossword analytics for Claude.",
+  "plugins": [
+    {
+      "name": "gridiq",
+      "source": "./plugin",
+      "description": "Download your NYT Crossword history and get GridIQ report cards, records, trends, constructor ratings and dashboards."
+    }
+  ]
+}

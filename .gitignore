@@ -1,0 +1,24 @@
+# User data — lives in ~/.gridiq, never in the repo
+.gridiq/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+cookie.txt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# The maintainer's private notes
+CLAUDE.local.md
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Packaging
+*.plugin
+dist/
