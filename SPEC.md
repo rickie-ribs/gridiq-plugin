@@ -227,7 +227,7 @@ Review isn't ported; `trends --range YYYY` covers one year.
 |---|---|
 | `setup` | Explain the whole picture and the ToS risk first. Check Python. Walk the user through storing the cookie (they run the command). `doctor`, then backfill. Report solve counts and date range. Offer the first report. |
 | `sync` | Incremental sync, report the summary. On exit 3, cookie-refresh steps only. |
-| `report [name]` | Render the report, present its findings, show the dashboard: a private artifact, else an image, else the browser. Sync first if today's solve is missing. Default `report-card`. |
+| `report [name]` | Render the report, present its findings, show the dashboard: a private artifact if the user has agreed to publishing (asked once), else an image, else the browser. Sync first if today's solve is missing. Default `report-card`. |
 | `explore` | Triggers on questions about the user's own crossword history. Loads schema + metrics references. Read-only SQL via `cli.py query`. Prefers a scripted analysis. States n and filters. |
 
 ## 10. Dashboard
@@ -236,7 +236,8 @@ Review isn't ported; `trends --range YYYY` covers one year.
   written to `~/.gridiq/dashboards/{analysis}.html`, readable only by the user. Fonts are embedded.
 - App tokens: ink/paper/gold palette, `blue500`, day-of-week colors, performance scale, PR purple;
   Instrument Serif display, DM Sans UI, system monospaced numerals; 4 px grid; light + dark.
-- The same file publishes unchanged as a claude.ai artifact. `save-link <name> <url>` keeps each report's
+- The same file publishes unchanged as a claude.ai artifact. `publishing on|off` keeps the user's choice in
+  `config.json`; until there is one, the report skill asks before uploading. `save-link <name> <url>` keeps each report's
   link in `config.json`, and `render` prints it, so the next report updates the same artifact.
 - `--image` saves one PNG per puzzle type, taken by a Chromium browser already on the computer
   (`snapshot.py`, headless, with a throwaway profile).
@@ -258,7 +259,7 @@ replays fixtures through a fake transport. `cli.py doctor` is the live smoke tes
 | # | Decision |
 |---|---|
 | D1 | Endpoints and fallbacks as in the app. |
-| D2 | The dashboard is one HTML file, shown as a private artifact by default, as an image where that isn't possible. |
+| D2 | The dashboard is one HTML file, shown as a private artifact once the user agrees, otherwise as an image. |
 | D3 | Cookie: env → Keychain → `~/.gridiq/cookie.txt`, stored by the user with `store-cookie`. |
 | D4 | No puzzle bodies (archive byline covers constructors). |
 | D5 | Baselines are all-time means under the filter, as in the app; `--range` narrows. |

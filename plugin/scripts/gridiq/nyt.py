@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
+from . import __version__
+
 HOST = "www.nytimes.com"
 BASE = f"https://{HOST}"
 
@@ -45,7 +47,7 @@ STATE_ORDER = ("gamesState", "legacyV6")
 REQUEST_SPACING_S = 0.4
 MAX_RETRIES = 5
 TIMEOUT_S = 30
-USER_AGENT = "GridIQ-Plugin/0.1 (+personal use)"
+USER_AGENT = f"GridIQ-Plugin/{__version__}"
 
 EXPIRED_MESSAGE = "Your NYT cookie has expired or is invalid. Refresh it and run /gridiq:sync again."
 

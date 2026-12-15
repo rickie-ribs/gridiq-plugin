@@ -328,6 +328,12 @@ def cmd_save_link(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_publishing(args: argparse.Namespace) -> int:
+    config.save_publishing(args.choice == "on")
+    print("Reports can be published as private artifacts." if args.choice == "on" else "Reports stay on this computer.")
+    return EXIT_OK
+
+
 def cmd_render(args: argparse.Namespace) -> int:
     from dashboard import render, snapshot
 
@@ -349,8 +355,10 @@ def cmd_render(args: argparse.Namespace) -> int:
         print(f"- {line}")
     print(f"\nDashboard: {path}")
     print(f"Title: {render.page_title(args.name_of_analysis)}")
+    allowed = config.publishing()
+    print(f"Publishing: {'not decided, ask first' if allowed is None else 'on' if allowed else 'off, keep it on this computer'}")
     link = config.artifact_link(args.name_of_analysis)
-    if link:
+    if link and allowed:
         print(f"Artifact to update: {link}")
     if args.image:
         try:
@@ -410,6 +418,10 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument("--open", action="store_true", help="Open it in the browser")
     render.add_argument("--image", action="store_true", help="Also save a PNG per puzzle type (needs Chrome, Edge, Brave or Chromium)")
     render.set_defaults(func=cmd_render)
+
+    publishing = sub.add_parser("publishing", help="Remember whether reports may go to claude.ai as private artifacts.")
+    publishing.add_argument("choice", choices=["on", "off"])
+    publishing.set_defaults(func=cmd_publishing)
 
     link = sub.add_parser("save-link", help="Remember where a dashboard is published, so the next one updates it.")
     link.add_argument("name_of_analysis", metavar="name", choices=ANALYSES)

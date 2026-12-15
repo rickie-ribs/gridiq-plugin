@@ -137,6 +137,18 @@ def load_state() -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def publishing() -> Optional[bool]:
+    """Whether reports may go to claude.ai as artifacts; None until the user has said."""
+    choice = load_state().get("publish_artifacts")
+    return choice if isinstance(choice, bool) else None
+
+
+def save_publishing(allowed: bool) -> None:
+    state = load_state()
+    state["publish_artifacts"] = allowed
+    save_state(state)
+
+
 def artifact_link(name: str) -> Optional[str]:
     """Where the user's dashboard of this name is published, so it can be updated in place."""
     links = load_state().get("artifacts")

@@ -34,7 +34,8 @@ Then run `/gridiq:setup`.
 
 ## Requirements
 
-- macOS, Linux or Windows with Python 3.9+ (the macOS system `python3` works). No other dependencies.
+- macOS with Python 3.9+ (the system `python3` works). No other dependencies. Windows and Linux should
+  work but haven't been tested.
 - Your own NYT Games or All Access subscription.
 
 ## Your data
@@ -45,10 +46,15 @@ Keychain (or a file only you can read); the plugin never prints, logs or uploads
 Reports and dashboards are made on your computer, and dashboards load nothing from the web. What
 Claude reads to answer you goes through your Claude conversation like any other message.
 
-Where Claude can publish artifacts, `/gridiq:report` puts the dashboard on claude.ai as an artifact
-only you can see, unless you share it, and updates the same one each time. To upload nothing, ask
-for an image or a local file instead.
+The first time you run `/gridiq:report`, Claude asks whether it may publish your dashboards to claude.ai
+as artifacts, which only you can see unless you share them. If you say no, you get an image or a file
+on your computer instead. Ask Claude to turn publishing on or off to change your mind.
 
 To remove everything: delete `~/.gridiq/` and, on a Mac, the `gridiq` item in Keychain Access.
 
 Syncing sends automated requests to NYT as you. NYT's terms may not allow that; the choice is yours.
+
+## Not affiliated with The New York Times
+
+This is an independent project. It isn't affiliated with, endorsed by or sponsored by The New York Times
+Company, which owns the New York Times, NYT, The Crossword and The Mini names.

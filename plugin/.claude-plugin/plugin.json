@@ -1,7 +1,7 @@
 {
   "name": "gridiq",
   "displayName": "GridIQ",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Download your NYT Crossword history and get GridIQ report cards, records, trends, constructor ratings and dashboards.",
   "author": { "name": "Eric Ribbeck" },
   "repository": "https://github.com/rickie-ribs/gridiq-plugin",

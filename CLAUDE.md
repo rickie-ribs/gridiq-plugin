@@ -40,7 +40,7 @@ User data lives in `~/.gridiq/` (or `$GRIDIQ_HOME`): `gridiq.db`, `config.json`,
 
 - `python3 -m unittest discover -s tests -t .` — run all tests (from the repo root)
 - `python3 plugin/scripts/cli.py <command>` — run the CLI from the repo
-- `analyze <name>`, `render <name>`, `query "<SELECT>"`, `hide <date>`, `sync`, `doctor`, `store-cookie`, `save-link <name> <url>` — the CLI's commands
+- `analyze <name>`, `render <name>`, `query "<SELECT>"`, `hide <date>`, `sync`, `doctor`, `store-cookie`, `save-link <name> <url>`, `publishing on|off` — the CLI's commands
 - `claude plugin validate ./plugin` and `claude plugin validate .` — check manifests
 - `claude --plugin-dir ./plugin` — load the plugin locally; `claude --plugin-dir ./plugin plugin details gridiq` lists what loaded
 

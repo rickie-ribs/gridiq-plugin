@@ -14,7 +14,7 @@ Reports: `report-card`, `weekly`, `records`, `trends`, `constructors`, `overview
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" render <report>
 ```
 
-It prints the findings, then the dashboard's path (one HTML file on this computer), its title and, if this report has been published before, the artifact to update. Use `analyze` in place of `render` for a quick question that needs no dashboard, and add `--json` to it for the full tables.
+It prints the findings, then the dashboard's path (one HTML file on this computer), its title, whether publishing is on and, if this report has been published before, the artifact to update. Use `analyze` in place of `render` for a quick question that needs no dashboard, and add `--json` to it for the full tables.
 
 | Flag | For |
 |---|---|
@@ -29,13 +29,19 @@ It prints the findings, then the dashboard's path (one HTML file on this compute
 
 ## 2. Show the dashboard
 
-Use the first of these that works. Don't ask first: the artifact is the default.
+If this session can publish artifacts, go by the printed "Publishing" line:
 
-1. **Artifact.** Publish the HTML file exactly as rendered, from the file, with the printed title and the icon `crossword`.
+- **not decided:** ask once, before uploading anything: publish reports to claude.ai as artifacts, which puts their solve history there, private to them unless they share it, or keep everything on this computer? Save the answer with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" publishing on` (or `off`), then run the report again.
+- **on:** publish without asking.
+- **off:** skip to the image. If they later ask for an artifact, publish that one, and offer to turn publishing on.
+
+Then use the first of these that works:
+
+1. **Artifact** (only with publishing on, or when they ask for one). Publish the HTML file exactly as rendered, from the file, with the printed title and the icon `crossword`.
    - If the output named an "Artifact to update", publish a new version of that one, so each report keeps one link. If it no longer exists, publish a new one.
    - If the tool can't read that folder, render again with `--out <folder this session can read>/crossword-<report>.html`, preferring a scratch folder over the user's project. Publish that copy, then delete it.
-   - After publishing a new one, remember it: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" save-link <report> <url>`, and tell the user once that their solve history is now on claude.ai, private to them unless they share it, and that they can ask for local files only.
-2. **Image.** If this session can't publish artifacts, or the user wants nothing uploaded, render with `--image`. It saves one PNG for the Daily and one for the Mini; show them, or give their paths.
+   - After publishing a new one, remember it: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" save-link <report> <url>`.
+2. **Image.** If this session can't publish artifacts, or publishing is off, render with `--image`. It saves one PNG for the Daily and one for the Mini; show them, or give their paths.
 3. **Browser.** If there's no image either (it needs Chrome, Edge, Brave or Chromium), render with `--open`. Never rely on a preview of the HTML file inside the Claude app: previews don't run scripts, so the charts are missing.
 
 ## 3. Tell them

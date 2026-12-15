@@ -48,6 +48,7 @@ class CLISyncTests(unittest.TestCase):
     def test_saveLink_thenRenderAndSync_linkIsPrintedAndKept(self):
         url = "https://claude.ai/artifact/abc123"
         self.run_cli("sync")
+        self.run_cli("publishing", "on")
         self.assertNotIn("Artifact to update", self.run_cli("render", "records")[1])
         self.assertEqual(self.run_cli("save-link", "records", url)[0], 0)
         self.run_cli("sync")
@@ -55,6 +56,22 @@ class CLISyncTests(unittest.TestCase):
         self.assertNotIn("Artifact to update", self.run_cli("render", "trends")[1])
         self.run_cli("save-link", "records", "--forget")
         self.assertNotIn("Artifact to update", self.run_cli("render", "records")[1])
+
+    def test_publishing_undecidedThenOffThenOn_renderSaysWhich(self):
+        self.run_cli("sync")
+        self.run_cli("save-link", "records", "https://claude.ai/artifact/abc123")
+        out = self.run_cli("render", "records")[1]
+        self.assertIn("Publishing: not decided, ask first", out)
+        self.assertNotIn("Artifact to update", out)
+        self.run_cli("publishing", "off")
+        out = self.run_cli("render", "records")[1]
+        self.assertIn("Publishing: off", out)
+        self.assertNotIn("Artifact to update", out)
+        self.run_cli("publishing", "on")
+        self.run_cli("sync")
+        out = self.run_cli("render", "records")[1]
+        self.assertIn("Publishing: on", out)
+        self.assertIn("Artifact to update", out)
 
     def test_saveLink_otherSite_isRefused(self):
         for url in ("https://example.com/x", "https://claude.ai.example.com/x", "https://claude.ai/a\nb"):
